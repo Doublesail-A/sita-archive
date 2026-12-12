@@ -1,5 +1,5 @@
 import { getCollection } from "astro:content";
-import { compareDateDesc, encodeSlug, toDate } from "./format";
+import { compareDateDesc, encodeSlug, toDate, videoId } from "./format";
 
 export type SiteCollection = "news" | "wiki" | "stories" | "doujin" | "entries" | "lore";
 export type HomeCollection = "news" | "wiki" | "stories" | "doujin";
@@ -14,6 +14,7 @@ export type ContentCard = {
   summary?: string;
   tags: string[];
   cover?: string;
+  videoId?: string;
   hasPreview: boolean;
 };
 
@@ -79,6 +80,7 @@ function toCard(collection: SiteCollection, entry: any): ContentCard {
     summary: getSummary(data),
     tags,
     cover,
+    videoId: typeof data.source === "string" ? videoId(data.source) : undefined,
     hasPreview: hasPreview(collection, tags, cover),
   };
 }

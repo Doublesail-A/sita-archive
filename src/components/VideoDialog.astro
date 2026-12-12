@@ -1,0 +1,19 @@
+<dialog class="video-modal" data-video-dialog aria-labelledby="video-modal-title">
+  <div class="video-modal__panel">
+    <header>
+      <p id="video-modal-title">MOVIE</p>
+      <button type="button" data-video-close aria-label="关闭视频">CLOSE <span aria-hidden="true">×</span></button>
+    </header>
+    <div class="video-modal__frame">
+      <iframe
+        data-video-frame
+        title="哔哩哔哩视频播放器"
+        scrolling="no"
+        frameborder="0"
+        allow="autoplay; fullscreen; picture-in-picture"
+        allowfullscreen
+        referrerpolicy="strict-origin-when-cross-origin"
+      ></iframe>
+    </div>
+  </div>
+</dialog>

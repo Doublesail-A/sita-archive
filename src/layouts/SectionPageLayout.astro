@@ -49,16 +49,12 @@ const jsonLd = [
   <main class:list={["page-main", `theme-${theme}`]} id="main-content">
     <header class="page-hero">
       <div class="page-hero__inner">
-        <p class="eyebrow eyebrow--light">CETUS ARCHIVE / COLLECTION</p>
         <h1>{heading}</h1>
-        {description ? <p>{description}</p> : null}
+
       </div>
     </header>
     <section class="page-content">
       <PageTopbar leftLink={{ href: backHref, label: "BACK" }} />
-      <div class="section-head">
-        <h2 class="h2">档案列表</h2>
-      </div>
       <slot />
     </section>
   </main>

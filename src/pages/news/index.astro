@@ -1,11 +1,103 @@
 ---
 import SectionPageLayout from "../../layouts/SectionPageLayout.astro";
-import ContentIndexList from "../../components/ContentIndexList.astro";
+import { formatDate, episodeName, previewImage } from "../../lib/format";
 import { getCollectionCards } from "../../lib/content";
 
 const items = await getCollectionCards("news");
+const years = [...new Set(items.map(item => formatDate(item.date).slice(0, 4)))];
 ---
 
 <SectionPageLayout title="News" description="汐塔站内新闻与动态索引。" heading="news" keywords={["汐塔新闻", "云上邮差", "潮汐之塔"]}>
-  <ContentIndexList items={items} emptyText="这里还没有 news 条目。" />
+  <div class="lookup" role="search" hidden>
+    <input type="search" aria-label="搜索新闻" placeholder="搜索标题、摘录或日期" />
+    <select aria-label="年份">
+      <option value="">全部年份</option>
+      {years.map(year => <option>{year}</option>)}
+    </select>
+    <output aria-live="polite"></output>
+  </div>
+  <div class="bulletins">
+    {items.map(item => (
+      <a href={item.url}>
+        <time datetime={formatDate(item.date)}>{formatDate(item.date)}</time>
+        <div class="thumbnail">
+          {item.cover && <img src={previewImage(item.cover)} data-original={item.cover} loading="lazy" decoding="async" alt="" />}
+          {item.videoId && <span aria-label="视频">▶</span>}
+        </div>
+        <div>
+          <h2>{episodeName(item.title) !== item.title && <small>12-31号守望者日志</small>}{episodeName(item.title)}</h2>
+          {item.description && item.description !== item.title && <p>{item.description}</p>}
+        </div>
+      </a>
+    ))}
+  </div>
+  <p id="no-matches" hidden>没有匹配的新闻。<button type="button">查看全部</button></p>
 </SectionPageLayout>
+
+<script>
+  const bar = document.querySelector<HTMLElement>(".lookup")!;
+  const query = bar.querySelector("input")!;
+  const year = bar.querySelector("select")!;
+  const count = bar.querySelector("output")!;
+  const empty = document.getElementById("no-matches")!;
+  const rows = Array.from(document.querySelectorAll<HTMLAnchorElement>(".bulletins a"), link => ({
+    link, text: link.textContent!.toLowerCase(), date: link.querySelector("time")!.dateTime
+  }));
+  function filter() {
+    const words = query.value.toLowerCase().trim().split(/\s+/);
+    let matches = 0;
+    for (const {link,text,date} of rows) {
+      link.hidden = !date.startsWith(year.value) || !words.every(word => text.includes(word));
+      if (!link.hidden) matches++;
+    }
+    count.textContent = matches + " 条";
+    empty.hidden = matches !== 0;
+    const url = new URL(location.href);
+    for (const [key, value] of [["q", query.value], ["year",year.value]]) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    if (url.href !== location.href) history.replaceState(history.state, "", url);
+  }
+  const params = new URLSearchParams(location.search);
+  query.value = params.get("q") ?? "";
+  year.value = params.get("year") ?? "";
+  if (!year.value) year.selectedIndex = 0;
+  query.addEventListener("input", filter);
+  year.addEventListener("change", filter);
+  empty.querySelector("button")!.onclick = () => {
+    year.value = query.value = "";
+    filter();
+    query.focus();
+  };
+  bar.hidden = false;
+  filter();
+</script>
+
+<style>
+  .lookup:not([hidden]) { display: flex; gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+  input, select { border: none; background: transparent; font: inherit; min-width: 0; padding-block: 6px; color: inherit; }
+  input { flex: 1; }
+  select, output { font-size: .85rem; }
+  output { font-variant-numeric: tabular-nums; color: #285964; }
+  button { cursor: pointer; text-decoration: underline; }
+  .bulletins a:not([hidden]) { display: grid; grid-template-columns: 110px 18% 1fr; gap: 3%; align-items: center; padding: 24px 0; border-bottom: 1px solid var(--line); }
+  .thumbnail { position: relative; overflow: hidden; aspect-ratio: 16/10; background: var(--news-card); }
+  .thumbnail span { position: absolute; bottom: 0; left: 0; background: var(--news-vivid); padding: 3px 10px; font-size: .75rem; }
+  img { width: 100%; height: 100%; object-fit: cover; transition: transform .45s var(--ease); }
+  a:hover img { transform: scale(1.05); }
+  a:hover h2 { color: #286871; }
+  time, small { font: 500 .8rem/1.5 var(--sans); color: #346473; font-variant-numeric: tabular-nums; }
+  small { margin-right: 1em; }
+  h2 { margin: 0; font: 700 clamp(1.1rem,2vw,1.65rem)/1.45 var(--serif); overflow-wrap: anywhere; }
+  p { margin: .45em 0 0; color: var(--ink-soft); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #no-matches[hidden] { display: none; }
+  @media(max-width:760px) {
+    .lookup:not([hidden]) { gap: 6px; }
+    .bulletins a:not([hidden]) { grid-template-columns: 27% 1fr; gap: 5px 14px; padding: 16px 0; }
+    .thumbnail { grid-column: 1; grid-row: 1/3; aspect-ratio: 1; }
+    time { grid-column: 2; align-self: end; }
+    small { display: none; }
+    p { font-size: .84rem; line-height: 1.5; }
+  }
+</style>
