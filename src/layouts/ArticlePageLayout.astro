@@ -77,15 +77,15 @@ const jsonLd = [articleJsonLd, buildBreadcrumbJsonLd(crumbs)];
     <article class="article">
       <header class="article-head">
         <div class="article-wrap">
-          <p class="eyebrow">CETUS ARCHIVE / RECORD</p>
           <h1 class="article-title">{title}</h1>
           {metaLabel ? <div class="article-meta"><span class="article-date">{metaLabel}：{metaValue ?? "—"}</span></div> : null}
-          {description ? <p class="article-desc">{description}</p> : null}
+          {description && theme !== "news" ? <p class="article-desc">{description}</p> : null}
         </div>
       </header>
       {cover && showCover ? <img class="article-cover" src={cover} alt="" /> : null}
       <div class="article-wrap">
         <div class="prose"><slot /></div>
+        <slot name="adjacent" />
         <footer class="article-foot"><a class="pill-ink" href={backHref}>BACK</a></footer>
       </div>
     </article>

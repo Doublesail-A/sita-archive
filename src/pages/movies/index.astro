@@ -1,0 +1,34 @@
+---
+import SectionPageLayout from "../../layouts/SectionPageLayout.astro";
+import VideoDialog from "../../components/VideoDialog.astro";
+import { getMovieEntries } from "../../lib/content";
+import { formatDate, previewImage, videoId } from "../../lib/format";
+
+const films = await getMovieEntries();
+---
+
+<SectionPageLayout title="MOVIES" backHref="/#movies">
+  <div class="reels">
+    {films.map((film) => (
+      <button type="button" data-video-open data-video-id={videoId(film.link)} data-video-title={film.title}>
+        <span class="poster"><img src={previewImage(film.cover, 960)} data-original={film.cover} alt="" loading="lazy" /></span>
+        <time>{formatDate(film.date)}</time>
+        <strong>{film.title}</strong>
+        <span>{film.description}</span>
+      </button>
+    ))}
+  </div>
+  <VideoDialog />
+</SectionPageLayout>
+
+<style>
+  :global(body.theme-movies) { --theme-soft: #dee6ff; --theme-accent: var(--cobalt); }
+  .reels { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 420px),1fr)); gap: 40px 4%; }
+  button { text-align: left; cursor: pointer; align-self: start; }
+  .poster { position: relative; display: block; overflow: hidden; border-radius: 32px; background: var(--cobalt); }
+  img { width: 100%; aspect-ratio: 16/9; object-fit: cover; transition: transform .5s var(--ease); }
+  button:hover img { transform: scale(1.04); }
+  .poster::after { content: "▶"; position: absolute; bottom: 16px; left: 20px; background: var(--lemon); width: 44px; line-height: 44px; text-align: center; border-radius: 50%; }
+  time { display: block; margin-top: 16px; font-size: .8rem; color: var(--cobalt); }
+  strong { display: block; font: 700 clamp(1.2rem,2vw,1.65rem)/1.5 var(--serif); margin-block: 6px; }
+</style>

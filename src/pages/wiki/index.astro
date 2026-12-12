@@ -40,22 +40,18 @@ const jsonLd = [
   <main class="wiki-page theme-wiki" id="main-content">
     <header class="page-hero">
       <div class="page-hero__inner">
-        <p class="eyebrow eyebrow--light">FIELD GUIDE / WORLD ARCHIVE</p>
         <h1>WIKI</h1>
-        <p>从云海、潮汐与鲸开始，检索这个世界的地点、职业、设备和生物。</p>
       </div>
     </header>
     <div class="page-content">
       <PageTopbar leftLink={{ href: "/", label: "BACK" }} />
       <section class="page-head">
-      <p class="eyebrow">SEARCH {items.length} RECORDS</p>
-
       <div class="wiki-search">
         <input
           id="wikiSearchInput"
           class="wiki-search__input"
           type="search"
-          placeholder="搜索条目…（例如：云海 / 捕鲸 / 潮汐塔）"
+          aria-label="搜索条目" placeholder="搜索条目"
           autocomplete="off"
           inputmode="search"
         />

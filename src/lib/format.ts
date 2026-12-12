@@ -39,3 +39,18 @@ export function encodeSlug(slug: string): string {
     .map((segment) => encodeURIComponent(segment))
     .join("/");
 }
+
+export function videoId(source?: string) {
+  return source?.match(/^https:\/\/www\.bilibili\.com\/video\/(BV[\da-zA-Z]+)/)?.[1];
+}
+
+export function episodeName(title: string) {
+  return title.replace(/^汐塔丨12-31号守望者日志丨/, "");
+}
+
+// Use Bilibili's resized artwork for previews only. Article Markdown retains the original.
+export function previewImage(url: string, width = 480) {
+  return /^https:\/\/i\d\.hdslb\.com\/bfs\/(new_dyn|archive)\/.+\.(jpe?g|png|webp)$/i.test(url)
+    ? url + "@" + width + "w.webp"
+    : url;
+}

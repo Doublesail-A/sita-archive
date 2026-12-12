@@ -1,17 +1,27 @@
 ---
-import { getCollection } from "astro:content";
+import { getNewsEntries, collectionEntryUrl } from "../../lib/content";
+import VideoDialog from "../../components/VideoDialog.astro";
 import ArticlePageLayout from "../../layouts/ArticlePageLayout.astro";
-import { formatDate } from "../../lib/format";
+import { formatDate, videoId, episodeName } from "../../lib/format";
 
 export async function getStaticPaths() {
-  const entries = await getCollection("news");
-  return entries.map((entry) => ({
+  const entries = await getNewsEntries();
+  const neighbor = (index: number) => {
+    const item = entries[index];
+    return item && {
+      url: collectionEntryUrl("news", item.slug),
+      label: formatDate(item.data.pubDate ?? item.data.date),
+      title: episodeName(item.data.title),
+    };
+  };
+  return entries.map((entry, index) => ({
     params: { slug: entry.slug },
-    props: { entry },
+    props: { entry, newer: neighbor(index - 1), older: neighbor(index + 1) },
   }));
 }
 
-const { entry } = Astro.props;
+const { entry, newer, older } = Astro.props;
+const bvid = videoId(entry.data.source);
 const { Content } = await entry.render();
 const publishedTime = (entry.data.pubDate ?? entry.data.date)?.toISOString?.();
 ---
@@ -29,5 +39,20 @@ const publishedTime = (entry.data.pubDate ?? entry.data.date)?.toISOString?.();
   showCover={false}
   schemaType="NewsArticle"
 >
-  <Content />
+  <div data-news-video={bvid} data-title={entry.data.title}>
+    <Content />
+  </div>
+  {bvid && <VideoDialog />}
+  <nav slot="adjacent" aria-label="相邻新闻">
+    {newer && <a href={newer.url}><small>← 较新　{newer.label}</small>{newer.title}</a>}
+    {older && <a href={older.url} class="older"><small>{older.label}　较早 →</small>{older.title}</a>}
+  </nav>
 </ArticlePageLayout>
+
+<style>
+  nav { display: flex; gap: 6%; border-top: 1px solid var(--line); padding-top: 22px; }
+  nav a { max-width: 47%; font: 700 1.05rem/1.6 var(--serif); overflow-wrap: anywhere; }
+  small { display: block; color: #346473; font: 400 .78rem/2 var(--sans); }
+  .older { text-align: right; margin-left: auto; }
+  a:hover { text-decoration: underline; }
+</style>

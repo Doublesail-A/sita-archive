@@ -1,9 +1,10 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import VideoDialog from "../components/VideoDialog.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import HomeFooter from "../components/HomeFooter.astro";
 import { getCollectionCards, getMovieEntries } from "../lib/content";
-import { formatDate, toAssetSrc } from "../lib/format";
+import { episodeName, previewImage, formatDate, toAssetSrc, videoId } from "../lib/format";
 import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_TITLE, buildBreadcrumbJsonLd } from "../lib/site";
 
 import heroDesktop from "../img/main/desktop/03.webp";
@@ -21,7 +22,7 @@ const [news, movies, wiki, doujin] = await Promise.all([
 const latestNews = news.slice(0, 4);
 const featuredMovies = movies.slice(0, 4).map((movie) => ({
   ...movie,
-  bvid: movie.link.match(/BV[a-zA-Z0-9]+/)?.[0],
+  bvid: videoId(movie.link),
 }));
 const worldEntries = wiki.slice(0, 3);
 const latestDoujin = doujin.slice(0, 4);
@@ -56,7 +57,6 @@ const jsonLd = [
       </picture>
       <div class="home-hero__wash" aria-hidden="true"></div>
       <div class="home-hero__content" data-panel-layer>
-        <p class="home-hero__kicker">CETUS WIKI / 42</p>
         <h1 class="home-hero__logo">
           <span class="home-hero__logo-mark" set:html={logoInline} aria-hidden="true"></span>
           <span class="sr-only">汐塔 Cetus wiki</span>
@@ -72,24 +72,29 @@ const jsonLd = [
 
     <section class="news-section section-pad" id="news" aria-labelledby="news-title" data-snap-section>
       <header class="section-title" data-reveal>
-        <p class="micro-label">LATEST DISPATCH</p>
         <h2 id="news-title">NEWS</h2>
         <a href="/news/">ALL NEWS ↗</a>
       </header>
-      <div class="news-grid" data-panel-layer>
-        {latestNews.map((item, index) => (
-          <a class:list={["signal-card", `signal-card--tone-${(index % 4) + 1}`]} href={item.url} data-reveal style={`--delay:${index * 70}ms`}>
-            <div class="signal-card__media">
-              {item.cover ? <img src={item.cover} alt="" loading="lazy" /> : <span aria-hidden="true">C</span>}
-            </div>
-            <div class="signal-card__body">
-              <div class="signal-card__meta"><time>{formatDate(item.date)}</time><span>0{index + 1}</span></div>
-              <h3>{item.title}</h3>
-              {item.description ? <p>{item.description}</p> : null}
-              <span class="signal-card__arrow">OPEN ↗</span>
-            </div>
-          </a>
-        ))}
+      <div class="front-news" data-panel-layer>
+        {latestNews.map((item, index) => {
+          const name = episodeName(item.title);
+          const isEpisode = name !== item.title;
+          const excerpt = isEpisode && index > 0 && item.description;
+          return (
+            <a href={item.url} class="front-story">
+              <div class="front-art">
+                {item.cover && <img src={previewImage(item.cover, index ? 480 : 1280)} data-original={item.cover} alt="" loading="lazy" decoding="async" />}
+              </div>
+              <div class="front-caption">
+                <time datetime={formatDate(item.date)}>{formatDate(item.date).replaceAll("-", ".")}</time>
+                {item.videoId && <span>▶ 视频</span>}
+                {isEpisode && <small>{index === 0 ? "12-31号守望者日志" : name}</small>}
+                <h3>{excerpt || name}</h3>
+                {!excerpt && item.description && <p>{item.description}</p>}
+              </div>
+            </a>
+          );
+        })}
       </div>
     </section>
 
@@ -97,9 +102,8 @@ const jsonLd = [
       <div class="film-section__flare" aria-hidden="true"></div>
       <div class="film-section__inner section-pad">
         <header class="section-title section-title--light" data-reveal>
-          <p class="micro-label">MOVING IMAGE</p>
           <h2 id="film-title">MOVIES</h2>
-          <a href="https://space.bilibili.com/3493270525053175/upload" target="_blank" rel="noreferrer">BILIBILI ↗</a>
+          <a href="/movies/">ALL MOVIES ↗</a>
         </header>
         <div class="film-carousel" data-film-carousel data-panel-layer tabindex="0" aria-label="视频画廊；滚动或使用左右方向键切换">
           <div class="film-grid">
@@ -115,13 +119,13 @@ const jsonLd = [
               aria-label={`播放 ${movie.title}`}
             >
               <span class="film-card__image">
-                <img src={movie.cover} alt="" loading="lazy" />
+                <img src={previewImage(movie.cover, 1280)} data-original={movie.cover} alt="" loading="lazy" />
                 <span class="film-card__play" aria-hidden="true"><i></i></span>
-                <span class="film-card__number">0{index + 1}</span>
+
               </span>
               <span class="film-card__info">
                 <time>{formatDate(movie.date)}</time>
-                <strong>{movie.title}</strong>
+                <strong>{episodeName(movie.title)}</strong>
                 {movie.description ? <small>{movie.description}</small> : null}
               </span>
             </button>
@@ -132,17 +136,15 @@ const jsonLd = [
     </section>
 
     <section class="world-section" id="wiki" aria-labelledby="world-title" data-snap-section>
-      <div class="world-section__marquee" aria-hidden="true"><span>FIELD GUIDE · FIELD GUIDE · FIELD GUIDE ·</span></div>
+      <div class="world-section__marquee" aria-hidden="true"><span>{(wiki.slice(0, 7).map(item => item.title).join("　·　") + "　·　").repeat(3)}</span></div>
       <div class="world-section__inner section-pad">
         <header class="section-title" data-reveal>
-          <p class="micro-label">WORLD INDEX</p>
           <h2 id="world-title">WIKI</h2>
           <a href="/wiki/">ALL ENTRIES ↗</a>
         </header>
         <div class="world-feature" data-panel-layer>
           <div class="world-feature__image" data-reveal>
             <img src={toAssetSrc(worldArchiveImage)} alt="云海世界" loading="lazy" />
-            <span aria-hidden="true">CETUS</span>
           </div>
           <div class="world-feature__entries">
             {worldEntries.map((entry, index) => (
@@ -155,7 +157,7 @@ const jsonLd = [
                 <b aria-hidden="true">↗</b>
               </a>
             ))}
-            <a class="world-feature__all" href="/wiki/">ALL ENTRIES <b>↗</b></a>
+
           </div>
         </div>
       </div>
@@ -164,7 +166,6 @@ const jsonLd = [
     <section class="doujin-section" id="doujin" aria-labelledby="doujin-title" data-snap-section>
       <div class="doujin-section__inner section-pad">
         <header class="section-title" data-reveal>
-          <p class="micro-label">FAN CREATIONS</p>
           <h2 id="doujin-title">DOUJIN</h2>
           <a href="/doujin/">ALL WORKS ↗</a>
         </header>
@@ -173,7 +174,7 @@ const jsonLd = [
             <a href={item.url} data-reveal style={`--delay:${index * 70}ms`}>
               <span>{String(index + 1).padStart(2, "0")}</span>
               <h3>{item.title}</h3>
-              <b>READ ↗</b>
+              <b aria-hidden="true">↗</b>
             </a>
           ))}
         </div>
@@ -183,35 +184,17 @@ const jsonLd = [
     <section class="route-section" id="routes" data-snap-section aria-labelledby="routes-title">
       <h2 class="sr-only" id="routes-title">网站模块</h2>
       <nav class="route-grid" aria-label="网站模块" data-panel-layer>
-        <a href="/news/" data-reveal><span>01</span><strong>NEWS</strong><b>↗</b></a>
-        <a href="/wiki/" data-reveal><span>02</span><strong>WIKI</strong><b>↗</b></a>
-        <a href="/doujin/" data-reveal><span>03</span><strong>DOUJIN</strong><b>↗</b></a>
-        <a href="/stories/" data-reveal><span>04</span><strong>STORIES</strong><b>↗</b></a>
-        <a href="/music/" data-reveal><span>05</span><strong>MUSIC</strong><b>↗</b></a>
-        <a href="/about/" data-reveal><span>06</span><strong>ABOUT</strong><b>↗</b></a>
+        <a href="/news/" data-reveal><strong>NEWS</strong><b>↗</b></a>
+        <a href="/wiki/" data-reveal><strong>WIKI</strong><b>↗</b></a>
+        <a href="/doujin/" data-reveal><strong>DOUJIN</strong><b>↗</b></a>
+        <a href="/stories/" data-reveal><strong>STORIES</strong><b>↗</b></a>
+        <a href="/music/" data-reveal><strong>MUSIC</strong><b>↗</b></a>
+        <a href="/about/" data-reveal><strong>ABOUT</strong><b>↗</b></a>
       </nav>
     </section>
   </main>
 
-  <dialog class="video-modal" data-video-dialog aria-labelledby="video-modal-title">
-    <div class="video-modal__panel">
-      <header>
-        <p id="video-modal-title">MOVIE</p>
-        <button type="button" data-video-close aria-label="关闭视频">CLOSE <span aria-hidden="true">×</span></button>
-      </header>
-      <div class="video-modal__frame">
-        <iframe
-          data-video-frame
-          title="哔哩哔哩视频播放器"
-          scrolling="no"
-          frameborder="0"
-          allow="autoplay; fullscreen; picture-in-picture"
-          allowfullscreen
-          referrerpolicy="strict-origin-when-cross-origin"
-        ></iframe>
-      </div>
-    </div>
-  </dialog>
+  <VideoDialog />
 
   <div class="footer-snap" data-snap-section>
     <HomeFooter />

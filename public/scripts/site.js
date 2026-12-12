@@ -2,6 +2,13 @@
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelectorAll("img[data-original]").forEach((img) => {
+    const fallback = () => {
+      if (img.src !== img.dataset.original) img.src = img.dataset.original;
+    };
+    if (img.complete && !img.naturalWidth) fallback();
+    else img.addEventListener("error", fallback, { once: true });
+  });
   const isHome = document.body.classList.contains("home-page");
   let panelWidth = 0;
   let panelMetricFrame = 0;
@@ -23,17 +30,15 @@
   window.addEventListener("resize", () => syncPanelMetrics(false), { passive: true });
   window.addEventListener("orientationchange", () => window.setTimeout(() => syncPanelMetrics(true), 180), { passive: true });
   const loader = document.querySelector("[data-page-loader]");
-  if (loader) document.documentElement.classList.add("is-loading");
-  const finishLoading = () => {
-    loader?.classList.add("is-done");
-    window.setTimeout(() => document.documentElement.classList.remove("is-loading"), reducedMotion ? 0 : 720);
-  };
-
-  if (document.readyState === "complete") {
-    window.setTimeout(finishLoading, reducedMotion ? 0 : 340);
-  } else {
-    window.addEventListener("load", () => window.setTimeout(finishLoading, reducedMotion ? 0 : 340), { once: true });
-    window.setTimeout(finishLoading, 1600);
+  if (loader) {
+    const hero = document.querySelector("[data-hero-media] img");
+    const finish = () => loader.classList.add("is-done");
+    if (reducedMotion || location.hash || !hero || hero.complete) finish();
+    else {
+      hero.addEventListener("load", finish, { once: true });
+      hero.addEventListener("error", finish, { once: true });
+      window.setTimeout(finish, 1100);
+    }
   }
 
   const revealItems = Array.from(document.querySelectorAll("[data-reveal]"));
@@ -135,11 +140,9 @@
     let touchStartY = 0;
     let touchConsumed = false;
     let wheelDelta = 0;
-    let wheelGestureActive = false;
-    let wheelIdleTimer = 0;
-    let departureLockedUntil = 0;
-
-    const isMobileFilms = () => window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+    let lastWheel = 0;
+    let lastStep = -Infinity;
+    const isMobileFilms = () => window.matchMedia("(max-width: 760px)").matches;
 
     const isFilmPanelAligned = () => {
       if (!(filmSection instanceof HTMLElement)) return false;
@@ -203,14 +206,9 @@
       renderFilmTrack();
     };
 
-    const leaveFilmPanel = (direction) => {
-      if (!(filmSection instanceof HTMLElement)) return;
-      const panels = Array.from(document.querySelectorAll("[data-snap-section]"));
-      const panelIndex = panels.indexOf(filmSection);
-      const target = panels[panelIndex + direction];
-      if (!(target instanceof HTMLElement)) return;
-      departureLockedUntil = performance.now() + 920;
-      target.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+    const canStep = (direction) => {
+      const bounds = getFilmDirectionBounds();
+      return direction > 0 ? bounds.canMoveForward : bounds.canMoveBack;
     };
 
     carousel.addEventListener("keydown", (event) => {
@@ -223,30 +221,27 @@
     });
 
     window.addEventListener("wheel", (event) => {
-      if (performance.now() < departureLockedUntil) {
+      if (event.ctrlKey || event.defaultPrevented || !event.cancelable ||
+          document.querySelector("dialog[open], [data-mobile-menu][open]") || !isFilmPanelAligned()) return;
+      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      if (!delta) return;
+      const now = performance.now();
+      const gap = now - lastWheel;
+      lastWheel = now;
+      const direction = Math.sign(delta);
+      // Ignore the tail of a trackpad flick, but never extend the lock on each event.
+      if (gap < 105 && now - lastStep < 390 && Math.abs(delta) < 55) {
         event.preventDefault();
         return;
       }
-      if (!isFilmPanelAligned() || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      if (!canStep(direction)) return;
       event.preventDefault();
-
-      window.clearTimeout(wheelIdleTimer);
-      wheelIdleTimer = window.setTimeout(() => {
-        wheelDelta = 0;
-        wheelGestureActive = false;
-      }, 220);
-
-      if (wheelGestureActive) return;
-      wheelDelta += event.deltaY;
-      if (Math.abs(wheelDelta) < 28) return;
-
-      wheelGestureActive = true;
-      const direction = event.deltaY > 0 ? 1 : -1;
-      const bounds = getFilmDirectionBounds();
-      const canMove = direction > 0 ? bounds.canMoveForward : bounds.canMoveBack;
+      if (gap > 150 || Math.sign(wheelDelta) !== direction) wheelDelta = 0;
+      wheelDelta += delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1);
+      if (Math.abs(wheelDelta) < 32 || now - lastStep < 110) return;
+      lastStep = now;
       wheelDelta = 0;
-      if (canMove) moveFilmTrack(direction);
-      else leaveFilmPanel(direction);
+      moveFilmTrack(direction);
     }, { passive: false });
 
     touchSurface.addEventListener("touchstart", (event) => {
@@ -260,22 +255,17 @@
     touchSurface.addEventListener("touchmove", (event) => {
       const touch = event.touches[0];
       if (!touch) return;
-      if (performance.now() < departureLockedUntil) {
-        event.preventDefault();
-        return;
-      }
-      if (!isFilmPanelAligned()) return;
+      if (event.touches.length !== 1 || !event.cancelable || !isFilmPanelAligned()) return;
       const deltaX = touch.clientX - touchStartX;
       const deltaY = touch.clientY - touchStartY;
-      if (Math.abs(deltaY) < 8 || Math.abs(deltaY) <= Math.abs(deltaX)) return;
+      const distance = Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY;
+      if (Math.abs(distance) < 6) return;
+      const direction = distance < 0 ? 1 : -1;
+      if (!touchConsumed && !canStep(direction)) return;
       event.preventDefault();
-      if (touchConsumed || Math.abs(deltaY) < 46) return;
+      if (touchConsumed || Math.abs(distance) < 36) return;
       touchConsumed = true;
-      const direction = deltaY < 0 ? 1 : -1;
-      const bounds = getFilmDirectionBounds();
-      const canMove = direction > 0 ? bounds.canMoveForward : bounds.canMoveBack;
-      if (canMove) moveFilmTrack(direction);
-      else leaveFilmPanel(direction);
+      moveFilmTrack(direction);
     }, { passive: false });
 
     touchSurface.addEventListener("touchend", () => {
@@ -288,6 +278,7 @@
       filmResizeFrame = window.requestAnimationFrame(renderFilmTrack);
     }, { passive: true });
 
+    if (filmGrid && "ResizeObserver" in window) new ResizeObserver(renderFilmTrack).observe(filmGrid);
     renderFilmTrack();
   });
 
@@ -301,6 +292,20 @@
     dialog.close();
     if (frame instanceof HTMLIFrameElement) frame.removeAttribute("src");
   };
+
+  const article = document.querySelector("[data-news-video]");
+  const poster = article?.querySelector("img");
+  if (poster && !poster.closest("a")) {
+    const play = document.createElement("button");
+    play.type = "button";
+    play.className = "news-play";
+    play.dataset.videoOpen = "";
+    play.dataset.videoId = article.dataset.newsVideo;
+    play.dataset.videoTitle = article.dataset.title;
+    play.setAttribute("aria-label", "播放 " + article.dataset.title);
+    poster.replaceWith(play);
+    play.append(poster);
+  }
 
   document.querySelectorAll("[data-video-open]").forEach((button) => {
     button.addEventListener("click", () => {
